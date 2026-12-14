@@ -1,0 +1,52 @@
+diff --git a/android/app/src/main/java/com/metallic/chiaki/regist/RegistActivity.kt b/android/app/src/main/java/com/metallic/chiaki/regist/RegistActivity.kt
+index 9190f9c5..eaec3677 100644
+--- a/android/app/src/main/java/com/metallic/chiaki/regist/RegistActivity.kt
++++ b/android/app/src/main/java/com/metallic/chiaki/regist/RegistActivity.kt
+@@ -2,6 +2,9 @@
+ 
+ package com.metallic.chiaki.regist
+ 
++import android.view.Gravity
++import android.widget.FrameLayout
++import com.google.android.material.button.MaterialButton
+ import android.content.Intent
+ import android.os.Bundle
+ import android.util.Base64
+@@ -42,6 +45,11 @@ class RegistActivity: AppCompatActivity(), RevealActivity
+ 		super.onCreate(savedInstanceState)
+ 		binding = ActivityRegistBinding.inflate(layoutInflater)
+ 		setContentView(binding.root)
++		addContentView(MaterialButton(this).apply {
++			text = "Back"
++			setOnClickListener { finish() }
++		}, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
++				FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+ 		handleReveal()
+ 
+ 		viewModel = ViewModelProvider(this).get(RegistViewModel::class.java)
+diff --git a/android/app/src/main/java/com/metallic/chiaki/regist/RegistExecuteActivity.kt b/android/app/src/main/java/com/metallic/chiaki/regist/RegistExecuteActivity.kt
+index 16f545a5..c324ceae 100644
+--- a/android/app/src/main/java/com/metallic/chiaki/regist/RegistExecuteActivity.kt
++++ b/android/app/src/main/java/com/metallic/chiaki/regist/RegistExecuteActivity.kt
+@@ -2,6 +2,9 @@
+ 
+ package com.metallic.chiaki.regist
+ 
++import android.view.Gravity
++import android.widget.FrameLayout
++import com.google.android.material.button.MaterialButton
+ import android.app.Activity
+ import android.content.Intent
+ import android.os.Bundle
+@@ -38,6 +41,11 @@ class RegistExecuteActivity: AppCompatActivity()
+ 		super.onCreate(savedInstanceState)
+ 		binding = ActivityRegistExecuteBinding.inflate(layoutInflater)
+ 		setContentView(binding.root)
++		addContentView(MaterialButton(this).apply {
++			text = "Back"
++			setOnClickListener { finish() }
++		}, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
++				FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+ 
+ 		viewModel = ViewModelProvider(this, viewModelFactory { RegistExecuteViewModel(getDatabase(this)) })
+ 			.get(RegistExecuteViewModel::class.java)

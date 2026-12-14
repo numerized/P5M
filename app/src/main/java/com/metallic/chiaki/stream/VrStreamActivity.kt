@@ -24,6 +24,8 @@ import android.view.KeyEvent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import com.metallic.chiaki.common.LogManager
@@ -512,6 +514,14 @@ class VrStreamActivity: ComponentActivity()
 		// depois nao teria efeito nenhum nesta sessao.
 		val synth3d = qualityPrefs.syntheticStereo
 		bridge.setSyntheticStereo(synth3d)
+		bridge.setSideBySideSource(qualityPrefs.sideBySideSource && !synth3d)
+		bridge.setHeadLocked(qualityPrefs.headLocked,
+				Math.toRadians(qualityPrefs.headFovDegrees.toDouble()).toFloat())
+		if(qualityPrefs.headLink)
+		{
+			val linked = bridge.openHeadLink(connectInfo.host, StreamQualityPrefs.HEAD_LINK_PORT)
+			Log.i(TAG, "Head link to ${connectInfo.host}:${StreamQualityPrefs.HEAD_LINK_PORT}: $linked")
+		}
 		if(synth3d)
 		{
 			bridge.setStereoTuning(qualityPrefs.stereoStrength,
@@ -861,14 +871,27 @@ class VrStreamActivity: ComponentActivity()
 
 	private fun showMessage(message: String)
 	{
-		setContentView(TextView(this).apply {
-			text = "P5M\n\n$message"
-			setTextColor(Color.WHITE)
-			setBackgroundColor(Color.parseColor("#101014"))
-			setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+		val back = Button(this).apply {
+			text = "Back"
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+			setOnClickListener { finish() }
+		}
+		setContentView(LinearLayout(this).apply {
+			orientation = LinearLayout.VERTICAL
 			gravity = Gravity.CENTER
+			setBackgroundColor(Color.parseColor("#101014"))
 			setPadding(64, 64, 64, 64)
+			addView(TextView(context).apply {
+				text = "P5M\n\n$message"
+				setTextColor(Color.WHITE)
+				setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+				gravity = Gravity.CENTER
+				setPadding(0, 0, 0, 48)
+			})
+			addView(back, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+					LinearLayout.LayoutParams.WRAP_CONTENT))
 		})
+		back.requestFocus()
 	}
 
 	private fun applyQualityParams()

@@ -2119,6 +2119,19 @@ void XrVideoSession::RenderFrame()
 		uint32_t located = 0;
 		xrLocateViews(session_, &locate, &view_state, view_count_, &located, views_.data());
 
+		if(head_link_.IsOpen() && located >= 2
+				&& (view_state.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT))
+		{
+			const XrPosef &left = views_[0].pose;
+			const XrPosef &right = views_[1].pose;
+			const float orientation[4] = {left.orientation.x, left.orientation.y,
+					left.orientation.z, left.orientation.w};
+			const float position[3] = {(left.position.x + right.position.x) * 0.5f,
+					(left.position.y + right.position.y) * 0.5f,
+					(left.position.z + right.position.z) * 0.5f};
+			head_link_.Send(frame_state.predictedDisplayTime, orientation, position);
+		}
+
 		// A distancia interpupilar, medida e nao perguntada.
 		//
 		// Ela nao entra no desenho: o runtime ja aplica a IPD do usuario ao
@@ -2200,6 +2213,7 @@ void XrVideoSession::RenderFrame()
 		{
 			std::lock_guard<std::mutex> lock(params_mutex_);
 			recenter_orientation_ = QuatFromYaw(YawFromQuat(loc.pose.orientation));
+			head_link_.RequestRecenter();
 		}
 		else
 			// Sem rastreio ainda (o pedido da abertura chega antes dele): fica
@@ -2271,7 +2285,10 @@ void XrVideoSession::RenderFrame()
 		// O filtro nao foi feito para uma camada que e um recorte de outra.
 		// No 3D emulado cada olho tem swapchain proprio e entra inteiro, entao o
 		// filtro vale como vale no mono.
-		const bool compositor_owns_filter = (render_path_ == RenderPath::Direct
+		const bool sbs = sbs_source_.load() && !stereo_synthetic_.load();
+		const bool head_locked = head_locked_.load();
+		const float aspect = sbs ? params.aspectRatio * 0.5f : params.aspectRatio;
+		const bool compositor_owns_filter = !sbs && (render_path_ == RenderPath::Direct
 						|| quality.sharpness == Sharpness::Mqsr
 						|| quality.sharpness == Sharpness::Auto);
 		if(compositor_owns_filter)
@@ -2401,7 +2418,7 @@ void XrVideoSession::RenderFrame()
 		// ao ser aplainada: o que se quer manter e a largura aparente, nao o
 		// angulo do cilindro.
 		cylinder.centralAngle = 2.0f * curvature * std::tan(params.centralAngle * 0.5f);
-		cylinder.aspectRatio = params.aspectRatio;
+		cylinder.aspectRatio = aspect;
 
 		// Quantos pixels o compositor gostaria de ter nesta camada, do jeito que
 		// ela esta agora. Antes do bloco de log logo abaixo, e nao depois: na
@@ -2469,25 +2486,26 @@ void XrVideoSession::RenderFrame()
 					: (image_layout_supported_ ? "off" : "NOT SUPPORTED"));
 		}
 
-		// Estereo: duas camadas, uma por olho. A geometria nao muda -- a tela
-		// continua do mesmo tamanho e no mesmo lugar --, so muda o que cada olho
-		// enxerga.
-		//
-		// Um swapchain por olho, imagem inteira em cada camada. Se o segundo
-		// alvo nao existir -- criacao falhou, ou o quadro nao pode ser
-		// adquirido --, os dois olhos veem o esquerdo: um quadro sem
-		// profundidade se nota menos do que um olho vazio.
-		const bool stereo = stereo_synthetic_.load();
+		const bool stereo = stereo_synthetic_.load() || sbs;
 		if(stereo)
 		{
 			cylinder_right = cylinder;
-			if(video_swapchain_right_ != XR_NULL_HANDLE && right_layer_ready_)
+			if(sbs)
+			{
+				XrRect2Di left_half = cylinder.subImage.imageRect;
+				left_half.extent.width /= 2;
+				XrRect2Di right_half = left_half;
+				right_half.offset.x += left_half.extent.width;
+				cylinder.subImage.imageRect = left_half;
+				cylinder_right.subImage.imageRect = right_half;
+			}
+			else if(video_swapchain_right_ != XR_NULL_HANDLE && right_layer_ready_)
 				cylinder_right.subImage.swapchain = video_swapchain_right_;
 			cylinder.eyeVisibility = XR_EYE_VISIBILITY_LEFT;
 			cylinder_right.eyeVisibility = XR_EYE_VISIBILITY_RIGHT;
 		}
 
-		if(layer_shape_.load() == LayerShape::Cylinder)
+		if(layer_shape_.load() == LayerShape::Cylinder && !head_locked)
 		{
 			layers.push_back(reinterpret_cast<const XrCompositionLayerBaseHeader *>(&cylinder));
 			if(stereo)
@@ -2496,8 +2514,6 @@ void XrVideoSession::RenderFrame()
 		}
 		else
 		{
-			// Quad equivalente: largura que subtende o mesmo arco a mesma
-			// distancia, para a troca de forma nao mudar o tamanho aparente.
 			quad.type = XR_TYPE_COMPOSITION_LAYER_QUAD;
 			quad.next = cylinder.next;
 			quad.layerFlags = cylinder.layerFlags;
@@ -2505,19 +2521,27 @@ void XrVideoSession::RenderFrame()
 			quad.eyeVisibility = cylinder.eyeVisibility;
 			quad.subImage = cylinder.subImage;
 
-			float width = 2.0f * params.radius * std::tan(params.centralAngle * 0.5f);
-			float height = width / params.aspectRatio;
-			quad.size = XrExtent2Df{width, height};
-
-			// A pose do cilindro marca o eixo; a do quad marca o centro da tela,
-			// entao ele precisa ser empurrado para a frente pelo raio.
-			float yaw = YawFromQuat(recenter) + params.yawOffset;
-			quad.pose.orientation = QuatFromYawPitch(yaw, ScreenTilt(params));
-			quad.pose.position = XrVector3f{
-				-std::sin(yaw) * params.radius,
-				params.heightOffset,
-				-std::cos(yaw) * params.radius
-			};
+			const float eye_shift = (head_locked && sbs) ? ipd_meters_.load() * 0.5f : 0.0f;
+			if(head_locked)
+			{
+				const float width = 2.0f * params.radius * std::tan(head_fov_.load() * 0.5f);
+				quad.size = XrExtent2Df{width, width / aspect};
+				quad.space = view_space_;
+				quad.pose.orientation = XrQuaternionf{0.0f, 0.0f, 0.0f, 1.0f};
+				quad.pose.position = XrVector3f{-eye_shift, 0.0f, -params.radius};
+			}
+			else
+			{
+				const float width = 2.0f * params.radius * std::tan(params.centralAngle * 0.5f);
+				quad.size = XrExtent2Df{width, width / aspect};
+				const float yaw = YawFromQuat(recenter) + params.yawOffset;
+				quad.pose.orientation = QuatFromYawPitch(yaw, ScreenTilt(params));
+				quad.pose.position = XrVector3f{
+					-std::sin(yaw) * params.radius,
+					params.heightOffset,
+					-std::cos(yaw) * params.radius
+				};
+			}
 
 			layers.push_back(reinterpret_cast<const XrCompositionLayerBaseHeader *>(&quad));
 			if(stereo)
@@ -2525,6 +2549,7 @@ void XrVideoSession::RenderFrame()
 				quad_right = quad;
 				quad_right.eyeVisibility = cylinder_right.eyeVisibility;
 				quad_right.subImage = cylinder_right.subImage;
+				quad_right.pose.position.x += 2.0f * eye_shift;
 				layers.push_back(
 						reinterpret_cast<const XrCompositionLayerBaseHeader *>(&quad_right));
 			}

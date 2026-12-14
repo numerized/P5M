@@ -115,8 +115,10 @@ class LauncherActivity: Activity()
 		// -------------------------------------------------------------- tela
 		coluna.addView(pagina("Screen"))
 		coluna.addView(linha("Mode", {
-			if(prefs.syntheticStereo) "Immersive (3D)" else DisplayMode.label(currentMode())
-		}, { modeHint() }, editavel = { !prefs.syntheticStereo },
+			if(prefs.syntheticStereo) "Immersive (3D)"
+			else if(prefs.immersiveOnly) "Immersive"
+			else DisplayMode.label(currentMode())
+		}, { modeHint() }, editavel = { !prefs.immersiveOnly },
 				degraus = { 2 to currentMode() }, anterior = { DisplayMode.toggle(this) }) {
 			val mode = DisplayMode.toggle(this)
 			Log.i(TAG, "Display mode: ${DisplayMode.label(mode)}")
@@ -128,6 +130,28 @@ class LauncherActivity: Activity()
 			prefs.sharpness = StreamQualityPrefs.sharpnessNext(effectiveSharpness(), 1, passosDeNitidez())
 			Log.i(TAG, "Sharpness: ${prefs.sharpness} "
 					+ "(${StreamQualityPrefs.SHARPNESS_NAMES[prefs.sharpness]})")
+		})
+		coluna.addView(linha("Side-by-side source", { liga(prefs.sideBySideSource) }, { sideBySideHint() }) {
+			prefs.sideBySideSource = !prefs.sideBySideSource
+			if(prefs.sideBySideSource) DisplayMode.set(this, DisplayMode.IMMERSIVE)
+			Log.i(TAG, "Side-by-side source: ${prefs.sideBySideSource}")
+		})
+		coluna.addView(linha("Head-locked view", { liga(prefs.headLocked) }, { headLockedHint() }) {
+			prefs.headLocked = !prefs.headLocked
+			if(prefs.headLocked) DisplayMode.set(this, DisplayMode.IMMERSIVE)
+			Log.i(TAG, "Head-locked view: ${prefs.headLocked}")
+		})
+		coluna.addView(linha("View width", { "${prefs.headFovDegrees} degrees" }, { headFovHint() },
+				visivel = { prefs.headLocked }) {
+			val next = prefs.headFovDegrees + StreamQualityPrefs.HEAD_FOV_STEP
+			prefs.headFovDegrees =
+					if(next > StreamQualityPrefs.HEAD_FOV_MAX) StreamQualityPrefs.HEAD_FOV_MIN else next
+			Log.i(TAG, "Head-locked view width: ${prefs.headFovDegrees}")
+		})
+		coluna.addView(linha("Send head pose", { liga(prefs.headLink) }, { headLinkHint() }) {
+			prefs.headLink = !prefs.headLink
+			if(prefs.headLink) DisplayMode.set(this, DisplayMode.IMMERSIVE)
+			Log.i(TAG, "Head link: ${prefs.headLink}")
 		})
 		coluna.addView(linha("Emulated 3D", { liga(prefs.syntheticStereo) }, { stereoHint() }) {
 			prefs.syntheticStereo = !prefs.syntheticStereo
@@ -321,11 +345,26 @@ class LauncherActivity: Activity()
 	 * O aviso de versão nova, no topo, onde o aviso de queda também mora.
 	 * Pular esconde só aquela versão; a seguinte volta a aparecer.
 	 */
+	private fun buildNumber(): Long =
+		try { packageManager.getPackageInfo(packageName, 0).longVersionCode }
+		catch(e: Exception) { 0L }
+
+	private fun forkBuild() = versionName().contains("questvr")
+
 	private fun preencherCartaoDeVersao()
 	{
 		val cartao = cartaoDeVersao ?: return
 		cartao.removeAllViews()
 		cartao.background = null
+		cartao.addView(TextView(this).apply {
+			text = "QuestVR fork  ${versionName()}  (build ${buildNumber()})"
+			setTextColor(Estilo.DESTAQUE)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, Estilo.TAM_TITULO)
+			typeface = Estilo.NEGRITO
+			setPadding(dp(18), dp(14), dp(18), dp(14))
+		})
+		if(forkBuild())
+			return
 		val oferta = Atualizacao.oferta(this) ?: return
 		cartao.addView(TextView(this).apply {
 			text = "P5M ${oferta.versao} is available. You have ${versionName()}. " +
@@ -899,6 +938,21 @@ class LauncherActivity: Activity()
 			"In window mode the sharpening is a shader: it costs one GPU pass, because "
 					.plus("there is no layer of ours in the compositor.")
 	}
+
+	private fun sideBySideHint() =
+		"For a console that draws both eyes side by side: the left half goes to the left eye, "
+				.plus("the right half to the right eye. Off for a normal flat picture. Reconnect to switch.")
+
+	private fun headLockedHint() =
+		"The picture stays in front of your eyes and fills the view, instead of a screen in the room. "
+				.plus("Reconnect to switch.")
+
+	private fun headFovHint() =
+		"How wide the head-locked picture is. Match it to the field of view the console draws."
+
+	private fun headLinkHint() =
+		"Sends the headset's orientation to the console on UDP port "
+				.plus("${StreamQualityPrefs.HEAD_LINK_PORT}, for a console payload that turns the game camera with your head.")
 
 	private fun stereoHint() = if(prefs.syntheticStereo)
 		"The console sends a flat image. The app guesses depth from it and builds the "

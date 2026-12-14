@@ -13,6 +13,7 @@
 
 #include <jni.h>
 #include "tone_mapper.h"
+#include "head_link.h"
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -282,6 +283,14 @@ public:
 	 */
 	/** 3D emulado: dois olhos deformados pela profundidade adivinhada. */
 	void SetSyntheticStereo(bool on) { stereo_synthetic_ = on; }
+	void SetSideBySideSource(bool on) { sbs_source_ = on; }
+	void SetHeadLocked(bool on, float horizontal_fov)
+	{
+		head_fov_ = horizontal_fov;
+		head_locked_ = on;
+	}
+	bool OpenHeadLink(const std::string &host, int port) { return head_link_.Open(host, port); }
+	void CloseHeadLink() { head_link_.Close(); }
 
 	/**
 	 * Forca e convergencia do olho sintetizado.
@@ -475,6 +484,10 @@ private:
 	// da submissao os dois casos sao identicos, e unificar evita dois caminhos
 	// que fariam a mesma coisa de jeitos que acabariam divergindo.
 	std::atomic<bool> stereo_synthetic_{false};
+	std::atomic<bool> sbs_source_{false};
+	std::atomic<bool> head_locked_{false};
+	std::atomic<float> head_fov_{1.5708f};
+	HeadLink head_link_;
 
 	// Distancia interpupilar em metros, lida do runtime. Zero ate a primeira
 	// leitura valida. Nao entra no desenho -- o runtime ja aplica a IPD ao
