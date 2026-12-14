@@ -584,7 +584,8 @@ class VrStreamActivity: ComponentActivity()
 
 		applyScreenParams()
 		applyQualityParams()
-		bridge.setPassthrough(screenPrefs.passthroughEnabled && bridge.isPassthroughSupported)
+		bridge.setPassthrough(screenPrefs.passthroughEnabled && bridge.isPassthroughSupported
+				&& !qualityPrefs.headLocked)
 
 		// 60 fps de fonte pede 120 Hz de painel: múltiplo exato, cadência
 		// uniforme. Ver SelectDisplayRefreshRate no lado nativo.
