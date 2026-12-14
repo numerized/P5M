@@ -235,6 +235,27 @@ class XrBridge(private val activity: Activity)
 			nativeSetSyntheticStereo(nativePtr, on)
 	}
 
+	fun setSideBySideSource(on: Boolean)
+	{
+		if(nativePtr != 0L)
+			nativeSetSideBySideSource(nativePtr, on)
+	}
+
+	fun setHeadLocked(on: Boolean, horizontalFovRadians: Float)
+	{
+		if(nativePtr != 0L)
+			nativeSetHeadLocked(nativePtr, on, horizontalFovRadians)
+	}
+
+	fun openHeadLink(host: String, port: Int): Boolean =
+		nativePtr != 0L && nativeOpenHeadLink(nativePtr, host, port)
+
+	fun closeHeadLink()
+	{
+		if(nativePtr != 0L)
+			nativeCloseHeadLink(nativePtr)
+	}
+
 	/**
 	 * Forca e convergencia do olho sintetizado.
 	 *
@@ -323,6 +344,10 @@ class XrBridge(private val activity: Activity)
 	private external fun nativeSetVideoLayerEnabled(ptr: Long, enabled: Boolean)
 	private external fun nativeSetVerticalFlip(ptr: Long, enabled: Boolean)
 	private external fun nativeSetSyntheticStereo(ptr: Long, on: Boolean)
+	private external fun nativeSetSideBySideSource(ptr: Long, on: Boolean)
+	private external fun nativeSetHeadLocked(ptr: Long, on: Boolean, horizontalFov: Float)
+	private external fun nativeOpenHeadLink(ptr: Long, host: String, port: Int): Boolean
+	private external fun nativeCloseHeadLink(ptr: Long)
 	private external fun nativeSetStereoTuning(ptr: Long, strength: Float, convergence: Float)
 	private external fun nativeSetStereoPopOut(ptr: Long, on: Boolean)
 	private external fun nativeSetWideColor(ptr: Long, wide: Boolean)

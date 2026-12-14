@@ -39,6 +39,7 @@ find_package(OpenXR REQUIRED CONFIG)
 
 add_library(p5m-vr SHARED
         pilha_nativa.cpp
+        head_link.cpp
         p5m_jni.cpp
         spatializer.cpp
         profundidade_neural.cpp

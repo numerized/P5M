@@ -200,6 +200,24 @@ class StreamQualityPrefs(context: Context)
 		get() = prefs.getBoolean(KEY_SYNTH_3D, false)
 		set(value) { prefs.edit().putBoolean(KEY_SYNTH_3D, value).apply() }
 
+	var sideBySideSource: Boolean
+		get() = prefs.getBoolean(KEY_SBS_SOURCE, false)
+		set(value) { prefs.edit().putBoolean(KEY_SBS_SOURCE, value).apply() }
+
+	var headLocked: Boolean
+		get() = prefs.getBoolean(KEY_HEAD_LOCKED, false)
+		set(value) { prefs.edit().putBoolean(KEY_HEAD_LOCKED, value).apply() }
+
+	var headFovDegrees: Int
+		get() = prefs.getInt(KEY_HEAD_FOV, 90).coerceIn(HEAD_FOV_MIN, HEAD_FOV_MAX)
+		set(value) { prefs.edit().putInt(KEY_HEAD_FOV, value.coerceIn(HEAD_FOV_MIN, HEAD_FOV_MAX)).apply() }
+
+	var headLink: Boolean
+		get() = prefs.getBoolean(KEY_HEAD_LINK, false)
+		set(value) { prefs.edit().putBoolean(KEY_HEAD_LINK, value).apply() }
+
+	val immersiveOnly: Boolean get() = syntheticStereo || sideBySideSource || headLocked || headLink
+
 	/**
 	 * Força do efeito, de 0 a 1: fração do orçamento de disparidade.
 	 *
@@ -571,6 +589,14 @@ class StreamQualityPrefs(context: Context)
 		/** Nome de cada caminho, na ordem, para o lançador. */
 		val RUMBLE_NAMES = listOf("classic", "haptic coil", "haptic motor", "off")
 		private const val KEY_SYNTH_3D = "synthetic_stereo"
+		private const val KEY_SBS_SOURCE = "sbs_source"
+		private const val KEY_HEAD_LOCKED = "head_locked"
+		private const val KEY_HEAD_FOV = "head_fov_degrees"
+		private const val KEY_HEAD_LINK = "head_link"
+		const val HEAD_FOV_MIN = 60
+		const val HEAD_FOV_MAX = 110
+		const val HEAD_FOV_STEP = 5
+		const val HEAD_LINK_PORT = 47292
 		private const val KEY_3D_STRENGTH = "stereo_strength"
 		// Chave nova porque o número mudou de sentido: cada lado da convergência
 		// agora usa o orçamento inteiro, e o valor guardado com a regra antiga

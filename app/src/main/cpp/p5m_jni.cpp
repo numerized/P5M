@@ -178,6 +178,38 @@ JNIEXPORT void JNICALL JNI_FCN(nativeSetSyntheticStereo)(JNIEnv *, jobject, jlon
 		Handle(ptr)->SetSyntheticStereo(on == JNI_TRUE);
 }
 
+JNIEXPORT void JNICALL JNI_FCN(nativeSetSideBySideSource)(JNIEnv *, jobject, jlong ptr,
+		jboolean on)
+{
+	if(ptr)
+		Handle(ptr)->SetSideBySideSource(on == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL JNI_FCN(nativeSetHeadLocked)(JNIEnv *, jobject, jlong ptr,
+		jboolean on, jfloat horizontalFov)
+{
+	if(ptr)
+		Handle(ptr)->SetHeadLocked(on == JNI_TRUE, horizontalFov);
+}
+
+JNIEXPORT jboolean JNICALL JNI_FCN(nativeOpenHeadLink)(JNIEnv *env, jobject, jlong ptr,
+		jstring host, jint port)
+{
+	if(!ptr || !host)
+		return JNI_FALSE;
+	const char *chars = env->GetStringUTFChars(host, nullptr);
+	const bool opened = Handle(ptr)->OpenHeadLink(chars ? chars : "", port);
+	if(chars)
+		env->ReleaseStringUTFChars(host, chars);
+	return opened ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL JNI_FCN(nativeCloseHeadLink)(JNIEnv *, jobject, jlong ptr)
+{
+	if(ptr)
+		Handle(ptr)->CloseHeadLink();
+}
+
 JNIEXPORT void JNICALL JNI_FCN(nativeSetStereoTuning)(JNIEnv *, jobject, jlong ptr,
 		jfloat strength, jfloat convergence)
 {

@@ -47,12 +47,12 @@ object DisplayMode
 
 	fun current(context: Context): Int =
 		// Tambem cobre preferencias antigas que permitiam 3D em janela.
-		if(StreamQualityPrefs(context).syntheticStereo) IMMERSIVE
+		if(StreamQualityPrefs(context).immersiveOnly) IMMERSIVE
 		else prefs(context).getInt(KEY_MODE, WINDOW).coerceIn(0, 1)
 
 	fun set(context: Context, mode: Int)
 	{
-		val allowed = if(StreamQualityPrefs(context).syntheticStereo) IMMERSIVE else mode.coerceIn(0, 1)
+		val allowed = if(StreamQualityPrefs(context).immersiveOnly) IMMERSIVE else mode.coerceIn(0, 1)
 		prefs(context).edit().putInt(KEY_MODE, allowed).apply()
 	}
 
